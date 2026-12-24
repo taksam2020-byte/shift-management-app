@@ -93,9 +93,17 @@ function ShiftRow({
         onChange(shift.id, part === 'start' ? 'actual_start_time' : 'actual_end_time', newTime);
     };
 
-    const handleSave = (e: FormEvent) => {
+    // 保存中はボタンを押せないようにして、連打による二重送信を防ぐ
+    const [isSaving, setIsSaving] = useState(false);
+    const handleSave = async (e: FormEvent) => {
         e.preventDefault();
-        onSave(shift.id);
+        if (isSaving) return;
+        setIsSaving(true);
+        try {
+            await onSave(shift.id);
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     const handleBreakChange = (delta: number) => {
@@ -166,8 +174,8 @@ function ShiftRow({
                       <p className="font-bold text-base leading-none">{workDuration > 0 ? workDuration.toFixed(2) : '0.00'}h</p>
                   </div>
                   <div className="flex flex-col items-center ml-auto sm:ml-0">
-                      <button type="submit" className={`py-1.5 px-3 rounded text-white text-xs font-semibold shadow-sm ${isSaved ? 'bg-green-500 hover:bg-green-600' : 'bg-blue-500 hover:bg-blue-600'} disabled:bg-gray-300 min-w-[64px] whitespace-nowrap`} disabled={!canEdit}>
-                          {isSaved ? '保存済' : '保存'}
+                      <button type="submit" className={`py-1.5 px-3 rounded text-white text-xs font-semibold shadow-sm ${isSaved ? 'bg-green-500 hover:bg-green-600' : 'bg-blue-500 hover:bg-blue-600'} disabled:bg-gray-300 min-w-[64px] whitespace-nowrap`} disabled={!canEdit || isSaving}>
+                          {isSaving ? '保存中...' : isSaved ? '保存済' : '保存'}
                       </button>
                       {isSaved && onDeleteActual && (
                           <button type="button" onClick={() => onDeleteActual(shift.id)} className="text-[10px] text-red-500 hover:text-red-700 underline mt-1">
