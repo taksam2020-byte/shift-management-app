@@ -85,7 +85,7 @@ async function createTables() {
     await client.query(`
       CREATE TABLE IF NOT EXISTS actual_work_hours (
         id SERIAL PRIMARY KEY,
-        shift_id INTEGER NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+        shift_id INTEGER NOT NULL UNIQUE REFERENCES shifts(id) ON DELETE CASCADE,
         actual_start_time TIME NOT NULL, -- HH:MM
         actual_end_time TIME NOT NULL, -- HH:MM
         notes TEXT,

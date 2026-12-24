@@ -35,6 +35,24 @@ const migrations = [
       END $$;
     `,
   },
+  {
+    // 同じシフトに実績が2件以上あると集計が二重になるため、1件（最初のもの）だけ残してから一意制約を付ける
+    name: 'actual_work_hours unique (shift_id)',
+    sql: `
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'actual_work_hours'::regclass AND conname = 'unique_actual_shift'
+        ) THEN
+          DELETE FROM actual_work_hours a
+          USING actual_work_hours b
+          WHERE a.shift_id = b.shift_id AND a.id > b.id;
+          ALTER TABLE actual_work_hours ADD CONSTRAINT unique_actual_shift UNIQUE (shift_id);
+        END IF;
+      END $$;
+    `,
+  },
 ];
 
 const client = await pool.connect();

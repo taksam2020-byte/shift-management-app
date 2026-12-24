@@ -52,18 +52,17 @@ export async function POST(request: Request) {
       ?? defaultBreakHours(calcDuration(actual_start_time, actual_end_time));
 
     // 時給は「保存した時点の時給」を記録する
-    const existing = await query('SELECT id FROM actual_work_hours WHERE shift_id = $1', [shift_id]);
-    if (existing.rows.length > 0) {
-      await query(
-        'UPDATE actual_work_hours SET actual_start_time = $1, actual_end_time = $2, break_hours = $3, hourly_wage = $4 WHERE shift_id = $5',
-        [actual_start_time, actual_end_time, breakHoursToSave, hourlyWage, shift_id]
-      );
-    } else {
-      await query(
-        'INSERT INTO actual_work_hours (shift_id, actual_start_time, actual_end_time, break_hours, hourly_wage) VALUES ($1, $2, $3, $4, $5)',
-        [shift_id, actual_start_time, actual_end_time, breakHoursToSave, hourlyWage]
-      );
-    }
+    // 同じシフトの実績は1件だけ。同時に届いても二重登録にならないよう、1文で「なければ追加・あれば更新」する
+    await query(
+      `INSERT INTO actual_work_hours (shift_id, actual_start_time, actual_end_time, break_hours, hourly_wage)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (shift_id) DO UPDATE SET
+         actual_start_time = EXCLUDED.actual_start_time,
+         actual_end_time = EXCLUDED.actual_end_time,
+         break_hours = EXCLUDED.break_hours,
+         hourly_wage = EXCLUDED.hourly_wage`,
+      [shift_id, actual_start_time, actual_end_time, breakHoursToSave, hourlyWage]
+    );
 
     return NextResponse.json({ message: 'Actual hours saved successfully' }, { status: 200 });
 
