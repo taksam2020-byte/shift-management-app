@@ -592,24 +592,27 @@ export default function SchedulePage() {
                 <td className="border border-gray-300 p-2"></td>
             </tr>
             <tr className="bg-gray-100">
-                <td className="border border-gray-300 p-2 font-bold text-right sticky left-0 bg-gray-100" colSpan={3} title="年間の上限時間に対する現在（予定込）の消化状況です。縦線は経過月数による適正ペースを表します。">年間の消化状況 <span className="text-xs font-normal text-gray-500">ⓘ</span></td>
+                <td className="border border-gray-300 p-2 font-bold text-right sticky left-0 bg-gray-100" colSpan={3} title="年間の上限時間に対する現在（予定込）の消化状況です。縦線は今月末までの目安。目安の8割を超えると黄色、越えると赤。">年間の消化状況 <span className="text-xs font-normal text-gray-500">ⓘ</span></td>
                 {employees.map(emp => {
                     const totalHours = annualIncomes[emp.id]?.annualTotalHours || 0;
                     const scheduledHours = annualIncomes[emp.id]?.annualScheduledHours || 0;
                     const targetPercent = annualIncomes[emp.id]?.annualTargetPercent || 0;
                     const percent = totalHours > 0 ? Math.min(100, (scheduledHours / totalHours) * 100) : 0;
                     const isOver = scheduledHours > totalHours;
-                    const isFastPace = percent > targetPercent + 5; // 目標より5%以上速いペースなら警告色
+                    // 「今月の稼働」と同じ基準: 赤線（今月までの目安）の8割を超えたら黄色、越えたら赤
+                    const rawPercent = totalHours > 0 ? (scheduledHours / totalHours) * 100 : 0;
+                    const isPastLine = rawPercent > targetPercent;
+                    const isNearLine = targetPercent > 0 && rawPercent > targetPercent * 0.8;
                     const hasLimit = emp.annual_income_limit && emp.annual_income_limit > 0;
                     return (
                         <td key={emp.id} className="border border-gray-300 p-2 text-center align-middle">
                             {hasLimit && totalHours > 0 ? (
                                 <div className="text-xs relative">
-                                    <div className={`mb-0.5 ${isOver ? 'text-red-600 font-bold' : 'text-gray-700'}`}>
+                                    <div className={`mb-0.5 ${isOver || isPastLine ? 'text-red-600 font-bold' : 'text-gray-700'}`}>
                                         {scheduledHours.toFixed(0)} / {totalHours.toFixed(0)} h
                                     </div>
                                     <div className="w-full bg-gray-300 rounded-full h-2 mx-auto relative overflow-hidden">
-                                        <div className={`h-2 rounded-full ${isOver ? 'bg-red-500' : (isFastPace ? 'bg-yellow-500' : 'bg-green-500')}`} style={{ width: `${percent}%` }}></div>
+                                        <div className={`h-2 rounded-full ${isOver || isPastLine ? 'bg-red-500' : (isNearLine ? 'bg-yellow-500' : 'bg-green-500')}`} style={{ width: `${percent}%` }}></div>
                                         <div className="absolute top-0 bottom-0 border-l-2 border-red-600" style={{ left: `${targetPercent}%`, zIndex: 10 }}></div>
                                     </div>
                                 </div>
