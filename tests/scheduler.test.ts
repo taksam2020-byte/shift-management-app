@@ -71,8 +71,11 @@ describe('generateSchedule（仮シフト自動作成）', () => {
   });
 
   it('年収上限は今年の過去の収入も含めて判定する', () => {
-    // 1日 6h × 1000円 = 6000円。上限 100万円、過去に 99万円 → あと1日だけ入れる
+    // 12月（残り1か月）。1日 6h × 1000円 = 6000円。上限 100万円、過去に 99万円 → あと1日だけ入れる
     const result = generateSchedule(baseInput({
+      startDate: '2026-12-07',
+      endDate: '2026-12-13',
+      nonWorkDays: new Set(['2026-12-12', '2026-12-13']),
       employees: [emp(1, { annual_income_limit: 1_000_000 })],
       pastIncome: { 1: 990_000 },
     }));
@@ -86,5 +89,19 @@ describe('generateSchedule（仮シフト自動作成）', () => {
     }));
     expect(Object.values(limited(2026)).filter(d => d[1] !== OFF).length).toBe(0);
     expect(Object.values(limited(2025)).filter(d => d[1] !== OFF).length).toBeGreaterThan(0);
+  });
+
+  it('今月の枠（年間の残り ÷ 残り月数）を超えて割り当てない', () => {
+    // 10月（残り3か月）。上限 100万円、過去に 94万円 → 残り 60h ÷ 3 = 今月 20h → 6h × 3日まで
+    const result = generateSchedule(baseInput({
+      employees: [emp(1, { annual_income_limit: 1_000_000 })],
+      pastIncome: { 1: 940_000 },
+    }));
+    expect(Object.values(result).filter(d => d[1] !== OFF).length).toBe(3);
+  });
+
+  it('上限のない人は今月の枠で止めない', () => {
+    const result = generateSchedule(baseInput({ employees: [emp(1)] }));
+    expect(Object.values(result).filter(d => d[1] !== OFF).length).toBe(5);
   });
 });

@@ -66,6 +66,7 @@ export function generateSchedule(input: SchedulerInput): Schedule {
   const { startDate, endDate, employees, existingShifts, requests, nonWorkDays, pastIncome, keepExisting } = input;
   const allDays = eachDay(startDate, endDate);
   const targetYear = Number(startDate.slice(0, 4));
+  const targetMonth = Number(startDate.slice(5, 7)); // 1-12
 
   // 既存シフトを土台にする（期間外の週の分は上限計算のため常に残す）
   const schedule: Schedule = {};
@@ -112,6 +113,14 @@ export function generateSchedule(input: SchedulerInput): Schedule {
       const initial = emp.initial_income && emp.initial_income_year === targetYear ? emp.initial_income : 0;
       const total = initial + (pastIncome[emp.id] || 0) + hoursInDays(emp, allDays) * emp.hourly_wage;
       if (total + prospective * emp.hourly_wage > emp.annual_income_limit) return false;
+
+      // 今月の枠 = 年間の残り時間 ÷ 残り月数（今月を含む）。シフト作成画面の「今月の稼働」と同じ計算。
+      // 年の前半に詰め込みすぎて後半に働けなくなるのを防ぐ
+      const pastHours = (initial + (pastIncome[emp.id] || 0)) / emp.hourly_wage;
+      const remainingAnnualHours = Math.max(0, emp.annual_income_limit / emp.hourly_wage - pastHours);
+      const remainingMonths = Math.max(1, 13 - targetMonth);
+      const monthBudgetHours = remainingAnnualHours / remainingMonths;
+      if (hoursInDays(emp, allDays) + prospective > monthBudgetHours + 1e-9) return false;
     }
     return true;
   };
