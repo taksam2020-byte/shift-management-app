@@ -225,7 +225,28 @@ export default function SchedulePage() {
     employees.forEach(emp => {
         const annualIncomeLimit = emp.annual_income_limit;
         if (!annualIncomeLimit || emp.hourly_wage <= 0) {
-            newAnnualIncomesState[emp.id] = { ...(newAnnualIncomesState[emp.id] || { totalIncome: 0 }), remainingDays: null };
+            // 上限なしのスタッフも、今月と年間の合計（時間・日数）は表示する
+            let monthHours = 0;
+            let monthDays = 0;
+            days.forEach(day => {
+                const shiftTime = schedule[format(day, 'yyyy-MM-dd')]?.[emp.id];
+                if (shiftTime) {
+                    monthHours += parseShiftTime(shiftTime, true);
+                    monthDays += 1;
+                }
+            });
+            const pastIncome = (annualIncomes[emp.id]?.totalIncome || 0)
+                + ((emp.initial_income_year === targetYear) ? (emp.initial_income || 0) : 0);
+            const annualScheduledHours = emp.hourly_wage > 0 ? pastIncome / emp.hourly_wage + monthHours : undefined;
+            newAnnualIncomesState[emp.id] = {
+                ...(newAnnualIncomesState[emp.id] || { totalIncome: 0 }),
+                remainingDays: null,
+                thisMonthBudgetHours: undefined,
+                thisMonthBudgetDays: undefined,
+                annualTotalHours: undefined,
+                thisMonthScheduledDays: monthDays,
+                annualScheduledHours,
+            };
             return;
         }
 
@@ -535,6 +556,8 @@ export default function SchedulePage() {
                                         <div className={`h-1.5 rounded-full ${isOver ? 'bg-red-500' : (percent > 80 ? 'bg-yellow-500' : 'bg-blue-500')}`} style={{ width: `${percent}%` }}></div>
                                     </div>
                                 </div>
+                            ) : !hasLimit ? (
+                                <div className="text-xs text-gray-700" title="年間上限が未設定のため合計のみ表示">{scheduledHours.toFixed(1)} h</div>
                             ) : '-'}
                         </td>
                     );
@@ -560,6 +583,8 @@ export default function SchedulePage() {
                                         <div className={`h-1.5 rounded-full ${isOver ? 'bg-red-500' : (percent > 80 ? 'bg-yellow-500' : 'bg-blue-500')}`} style={{ width: `${percent}%` }}></div>
                                     </div>
                                 </div>
+                            ) : !hasLimit ? (
+                                <div className="text-xs text-gray-700" title="年間上限が未設定のため合計のみ表示">{scheduledDays} 日</div>
                             ) : '-'}
                         </td>
                     );
@@ -588,6 +613,8 @@ export default function SchedulePage() {
                                         <div className="absolute top-0 bottom-0 border-l-2 border-red-600" style={{ left: `${targetPercent}%`, zIndex: 10 }}></div>
                                     </div>
                                 </div>
+                            ) : !hasLimit && annualIncomes[emp.id]?.annualScheduledHours !== undefined ? (
+                                <div className="text-xs text-gray-700" title="年間上限が未設定のため合計のみ表示">{scheduledHours.toFixed(0)} h</div>
                             ) : '-'}
                         </td>
                     );
